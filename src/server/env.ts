@@ -5,6 +5,8 @@ export const env = {
   get anthropicKey() { return process.env.ANTHROPIC_API_KEY || ''; },
   get anthropicModel() { return process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'; },
   get staffPassword() { return process.env.SEED_STAFF_PASSWORD || 'powerlab-demo'; },
+  get adminEmail() { return (process.env.ADMIN_EMAIL || '').trim().toLowerCase(); },
+  get adminPassword() { return process.env.ADMIN_PASSWORD || ''; },
   get databaseUrl() { return process.env.DATABASE_URL || ''; },
   get smsProvider() { return process.env.SMS_PROVIDER || 'mock'; },
 };

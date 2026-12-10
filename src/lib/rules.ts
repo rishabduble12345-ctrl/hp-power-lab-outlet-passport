@@ -83,21 +83,33 @@ export interface RiskInputs {
   feedSilentDays: number; openSignals: number; chargerMismatch: number;
   daysSinceIndependentCheck: number | null;
 }
-export interface RiskResult { score: number; reasons: string[] }
+export interface RiskResult { score: number; reasons: string[]; weightsVersion: string }
+/** Versioned ranking weights. Change a number, bump `version`; every stored alert records the version it was ranked with. */
+export const RANK_WEIGHTS = {
+  version: '2026.1',
+  red: 50, amber: 30, belowAmber: 8, belowAmberAvgMl: 8,
+  salesAboveTankPerDay: 8, salesAboveTankCap: 20,
+  missedCloses: 6, missedClosesPerClose: 2, missedClosesMin: 2,
+  feedSilent: 15, feedSilentDays: 3,
+  signalPer: 5, signalCap: 15,
+  chargerMismatch: 10,
+  neverChecked: 3, staleCheck: 3, staleCheckDays: 120,
+} as const;
 /** Rank only. Never fines, suspends or shames. The score is internal and never exposed publicly. */
-export function riskScore(i: RiskInputs): RiskResult {
+export type RankWeights = { [K in keyof typeof RANK_WEIGHTS]: K extends 'version' ? string : number };
+export function riskScore(i: RiskInputs, w: RankWeights = RANK_WEIGHTS): RiskResult {
   let score = 0; const reasons: string[] = [];
-  if (i.band === 'red') { score += 50; reasons.push('Red band: more than 25 ml short on two readings'); }
-  else if (i.band === 'amber') { score += 30; reasons.push(`3-day average ${Math.round(i.avg3 ?? 0)} ml short`); }
-  else if (i.avg3 !== null && i.avg3 > 8) { score += 8; reasons.push(`3-day average ${Math.round(i.avg3)} ml short (below amber)`); }
-  if (i.salesAboveTankDays > 0) { score += Math.min(20, i.salesAboveTankDays * 8); reasons.push(`sales above tank draw on ${i.salesAboveTankDays} day${i.salesAboveTankDays > 1 ? 's' : ''}`); }
-  if (i.missedClosesOfLast5 >= 2) { score += 6 + i.missedClosesOfLast5 * 2; reasons.push(`${i.missedClosesOfLast5} of last 5 closes missed`); }
-  if (i.feedSilentDays >= 3) { score += 15; reasons.push(`feed silent for ${i.feedSilentDays} days`); }
-  if (i.openSignals > 0) { score += Math.min(15, i.openSignals * 5); reasons.push(`${i.openSignals} customer signal${i.openSignals > 1 ? 's' : ''} in 14 days`); }
-  if (i.chargerMismatch > 0) { score += 10; reasons.push('charger shown available but reported dead'); }
-  if (i.daysSinceIndependentCheck === null) { score += 3; reasons.push('never independently checked'); }
-  else if (i.daysSinceIndependentCheck > 120) { score += 3; reasons.push(`last independent check ${i.daysSinceIndependentCheck} days ago`); }
-  return { score: Math.min(100, score), reasons };
+  if (i.band === 'red') { score += w.red; reasons.push('Red band: more than 25 ml short on two readings'); }
+  else if (i.band === 'amber') { score += w.amber; reasons.push(`3-day average ${Math.round(i.avg3 ?? 0)} ml short`); }
+  else if (i.avg3 !== null && i.avg3 > w.belowAmberAvgMl) { score += w.belowAmber; reasons.push(`3-day average ${Math.round(i.avg3)} ml short (below amber)`); }
+  if (i.salesAboveTankDays > 0) { score += Math.min(w.salesAboveTankCap, i.salesAboveTankDays * w.salesAboveTankPerDay); reasons.push(`sales above tank draw on ${i.salesAboveTankDays} day${i.salesAboveTankDays > 1 ? 's' : ''}`); }
+  if (i.missedClosesOfLast5 >= w.missedClosesMin) { score += w.missedCloses + i.missedClosesOfLast5 * w.missedClosesPerClose; reasons.push(`${i.missedClosesOfLast5} of last 5 closes missed`); }
+  if (i.feedSilentDays >= w.feedSilentDays) { score += w.feedSilent; reasons.push(`feed silent for ${i.feedSilentDays} days`); }
+  if (i.openSignals > 0) { score += Math.min(w.signalCap, i.openSignals * w.signalPer); reasons.push(`${i.openSignals} customer signal${i.openSignals > 1 ? 's' : ''} in 14 days`); }
+  if (i.chargerMismatch > 0) { score += w.chargerMismatch; reasons.push('charger shown available but reported dead'); }
+  if (i.daysSinceIndependentCheck === null) { score += w.neverChecked; reasons.push('never independently checked'); }
+  else if (i.daysSinceIndependentCheck > w.staleCheckDays) { score += w.staleCheck; reasons.push(`last independent check ${i.daysSinceIndependentCheck} days ago`); }
+  return { score: Math.min(100, score), reasons, weightsVersion: w.version };
 }
 
 /** Deterministic random-visit pick: 1 in 10 visits is random. */

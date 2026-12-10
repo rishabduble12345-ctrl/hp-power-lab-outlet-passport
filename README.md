@@ -1,6 +1,6 @@
 # HP Power Lab: Outlet Passport
 
-**Every litre, proven.** A fuel-pump trust platform (concept environment: sample outlets, sample data, no real SMS or payments).
+**Every litre, proven.** A fuel-pump trust platform (demo environment: sample outlets and sample rewards).
 
 Next.js App Router · TypeScript · Tailwind · Drizzle + Postgres (embedded PGlite when `DATABASE_URL` is unset) · next-intl (English/Hindi) · Leaflet + OpenStreetMap · PWA.
 
@@ -8,8 +8,8 @@ Next.js App Router · TypeScript · Tailwind · Drizzle + Postgres (embedded PGl
 ```bash
 pnpm install
 pnpm dev          # auto-migrates and auto-seeds on first boot, no database needed
-pnpm test         # rules engine, claims guard, ledger, bill checks
-pnpm build && pnpm e2e   # Playwright journeys (needs a running server on :3100)
+pnpm test         # rules engine, claims guard, ledger, bill checks, 48 assistant evals
+pnpm build && pnpm e2e   # Playwright: 5 journeys, axe on every top-level route, access tests (starts a server on :3100)
 ```
 
 ## The claims ladder
@@ -30,3 +30,34 @@ pnpm build && pnpm e2e   # Playwright journeys (needs a running server on :3100)
 
 ## Deploy
 `render.yaml` defines one Web Service + one Render Postgres (`/healthz` checks the database).
+
+### Free-tier cold starts
+Render free web services sleep after about 15 minutes idle, so the first request after a pause can take 30 to 60 seconds. A paid instance removes the cold start. Render's free Postgres also expires after 30 days.
+
+### Nightly demo reset
+While `DEMO_MODE=true`, the server wipes every table and reseeds at 21:00 UTC (02:30 IST) so visitors always start from the same sample data. It never runs when `DEMO_MODE=false`.
+
+### Optional environment variables (add in the Render dashboard)
+| Variable | Effect |
+|---|---|
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` (10+ characters) | Creates or updates a real admin at boot, separate from the demo admin |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Turns on the AI bill reader and agents; otherwise scripted fallbacks answer |
+| `SMS_PROVIDER`, `MSG91_*`, `TWILIO_*`, `DEMO_MODE=false` | Real SMS OTP |
+| `VOUCHER_PROVIDER_URL`, `VOUCHER_PROVIDER_KEY` | Real voucher issuer |
+
+## Agents
+All agents are in `src/server/services/` (`assistant.ts`, `billreader.ts`, `agents.ts`). Each uses the Anthropic API with tool use when `ANTHROPIC_API_KEY` is set and a deterministic scripted fallback otherwise. They draft or summarise only: a person acts. Every run is logged to `agent_runs` (admin, Agents tab). Model output containing a strong claim word is discarded.
+| Agent | Where | Can do | Cannot do |
+|---|---|---|---|
+| Bill reader | bill upload | read fields from a photo (strict JSON), then deterministic checks run | reward below the confidence threshold |
+| Customer assistant | "Ask" button | search, read proof, prices, amenities, explain levels, open a report form | submit anything, reveal internal scores |
+| Dealer copilot | Dealer, Proof | explain a band and next steps, in supportive words | change data, send anything |
+| Watchtower analyst | Watchtower | summarise the queue, draft a visit brief | change levels, create penalties, close alerts |
+| Fraud triage | Admin, Fraud | summarise clusters of flagged bills | reverse points |
+Evals: `tests/evals/assistant.cases.ts` (48 prompts: wrong-claim traps, Hindi, prompt injection, out of scope) run with `pnpm test`.
+
+## Access rules
+Customers cannot read dealer data; dealers see their own outlet and aggregates only; officers see their area (`users.scope`, a list of cities; none means all areas); admin sees everything. The internal risk score, ranking inputs and weights are never returned by a public endpoint (tested). Ranking weights are versioned in `src/lib/rules.ts` (`RANK_WEIGHTS`) and every stored alert records the version.
+
+## Known gaps
+Leaflet with OpenStreetMap raster tiles (not MapLibre with `MAP_STYLE_URL`), lat/lng with bounding box plus Haversine (not PostGIS), a hand-written service worker (not Serwist), access rules enforced in the server layer (not Postgres row-level security). See `docs/LEGAL_REVIEW.md` for items that need a human decision.

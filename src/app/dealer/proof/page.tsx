@@ -7,6 +7,7 @@ import { Ladder } from '@/components/passport';
 import { BAND_RULES } from '@/lib/rules';
 import { BAND_LABEL, FUEL_LABEL } from '@/lib/constants';
 import { claimSentence, type Level } from '@/lib/claims';
+import { AgentBox } from '@/components/agentbox';
 
 const BAND_TONE: Record<string, any> = { green: 'ok', amber: 'warn', red: 'bad', none: 'neutral' };
 export default function Page() {
@@ -18,6 +19,7 @@ export default function Page() {
     <PageTitle title="Proof dashboard" sub="What customers see for each nozzle, and what is needed for the next level." />
     <Ladder level={d.level} nozzleLevels={d.nozzles} />
     {msg && <Notice>{msg}</Notice>}
+    <AgentBox title="Ask the copilot" hint="Plain-words help: why each nozzle has its band and what to do next. It drafts only; nothing is sent or changed." label="Explain my bands" path="dealer/copilot" body={{ question: 'Explain my bands' }} testid="copilot" />
     <div className="grid gap-4 md:grid-cols-2">{d.nozzles.map((n: any) => <Card key={n.id} className="space-y-3 p-4" data-testid={`nozzle-${n.number}`}>
       <div className="flex items-start justify-between gap-2"><div><h2 className="text-lg font-bold">Pump {n.number} · {FUEL_LABEL[n.fuel]}</h2><p className="text-sm">{claimSentence(n.number, n.level as Level, n.date)}</p></div><Badge tone={BAND_TONE[n.band]}>{BAND_LABEL[n.band]} band</Badge></div>
       <p className="text-sm text-mute">{n.bandReason}. {n.avg3 != null && `3-day average ${Math.round(n.avg3)} ml short.`}</p>

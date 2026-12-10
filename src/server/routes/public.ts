@@ -14,7 +14,7 @@ import { cookies } from 'next/headers';
 const num = (v: string | null) => (v == null || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v));
 route('GET config', async () => {
   const [f] = await db.select().from(S.settings).where(eq(S.settings.key, 'flags'));
-  return { flags: f?.value ?? {}, demoMode: env.demo, banner: 'Concept environment: sample outlets, sample data, no real SMS or payments', adapters: { otp: otpProvider().name, sms: env.smsProvider, llm: llm.enabled ? `anthropic:${llm.model}` : 'scripted', voucher: voucherProvider.name, price: priceProvider.name, storage: storage.name, geocoder: geocoder.name, notifications: notificationProvider.name } };
+  return { flags: f?.value ?? {}, demoMode: env.demo, banner: 'Demo environment: sample outlets and sample rewards', adapters: { otp: otpProvider().name, sms: env.smsProvider, llm: llm.enabled ? `anthropic:${llm.model}` : 'scripted', voucher: voucherProvider.name, price: priceProvider.name, storage: storage.name, geocoder: geocoder.name, notifications: notificationProvider.name } };
 });
 route('GET outlets', async ({ q }) => listOutlets({
   fuel: q.get('fuel') || undefined, minLevel: num(q.get('minLevel')), open: q.get('open') === '1', amenities: (q.get('amenities') ?? '').split(',').filter((a) => AMENITIES.some((x) => x.key === a)),

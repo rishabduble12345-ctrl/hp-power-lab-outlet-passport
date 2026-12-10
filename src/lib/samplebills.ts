@@ -40,7 +40,7 @@ export async function sampleBlob(def: SampleDef, prices: Record<string, number>)
   const d = new Date(f.dateTime); const ds = `${d.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' })} ${d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })}`;
   const rows: [string, string][] = [['Bill No', f.billNo], ['Date/Time', ds], ['Pump', String(f.pump)], ['Product', f.product], ['Quantity (L)', f.litres.toFixed(2)], ['Rate (Rs/L)', f.rate.toFixed(2)], ['Amount (Rs)', f.amount.toFixed(2)]];
   rows.forEach(([k, v], i) => { T(k, 40, 170 + i * 56, 24); T(v, 560, 170 + i * 56, 26, 700, 'right'); });
-  g.fillRect(30, 580, 540, 2); T('Thank you. Drive safe.', 300, 610, 20, 400, 'center'); T('Concept environment · no real payment', 300, 650, 16, 400, 'center');
+  g.fillRect(30, 580, 540, 2); T('Thank you. Drive safe.', 300, 610, 20, 400, 'center'); T('Demo environment · sample bill', 300, 650, 16, 400, 'center');
   g.strokeStyle = '#999'; for (let i = 0; i < 40; i++) { g.beginPath(); g.moveTo(30 + i * 14, 760); g.lineTo(38 + i * 14, 770); g.stroke(); }
   const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), 'image/png'));
   const bytes = new Uint8Array(await blob.arrayBuffer());

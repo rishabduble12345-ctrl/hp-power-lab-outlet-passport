@@ -48,5 +48,13 @@ export function ready(): Promise<void> {
     const { purgeOldFiles } = await import('../server/services/bills');
     await purgeOldFiles().catch(() => {});
     setInterval(() => purgeOldFiles().catch(() => {}), 24 * 3600_000).unref?.();
+    // Nightly demo reset at 21:00 UTC (02:30 IST), DEMO_MODE only. Checked hourly; runs at most once per UTC day.
+    let lastReset = '';
+    setInterval(async () => {
+      const now = new Date(); const day = now.toISOString().slice(0, 10);
+      if (now.getUTCHours() !== 21 || lastReset === day) return;
+      lastReset = day;
+      try { const { resetDemoData } = await import('../server/seed'); await resetDemoData(); } catch (e) { console.error('[demo] reset failed', e); }
+    }, 3600_000).unref?.();
   })().catch((e) => { g.__ready = undefined; throw e; }));
 }

@@ -9,6 +9,8 @@ import { Badge, Button, Card, Container, ErrorBox, Input, Label, Notice, PageTit
 import { Stamp } from '@/components/passport';
 import { SAMPLES, sampleBlob } from '@/lib/samplebills';
 import { cn } from '@/components/ui';
+import { useShareLocation } from '@/lib/geo';
+import { ShareLocation } from '@/components/sharelocation';
 
 const FIELDS: { key: string; label: string; type?: string }[] = [
   { key: 'outletCode', label: 'Outlet code' }, { key: 'dateTime', label: 'Date and time (ISO)' }, { key: 'product', label: 'Product' }, { key: 'litres', label: 'Litres', type: 'number' },
@@ -19,11 +21,12 @@ type Stage = 'pick' | 'reading' | 'review' | 'correct' | 'sending' | 'done';
 function Bill() {
   const sp = useSearchParams(); const { user, loading: meLoading } = useMe(); const fileRef = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>('pick'); const [err, setErr] = useState(''); const [ex, setEx] = useState<any>(null); const [fields, setFields] = useState<any>({}); const [shown, setShown] = useState(0); const [result, setResult] = useState<any>(null);
+  const share = useShareLocation();
   const { data: list } = useApi<any>('outlets?limit=100');
   const prices: Record<string, number> = {}; list?.outlets?.forEach((o: any) => Object.entries(o.prices).forEach(([f, p]: any) => { prices[`${o.code}:${f}`] = p.price; }));
   const upload = async (file: File) => {
     setErr(''); setStage('reading');
-    const form = new FormData(); form.append('file', file);
+    const form = new FormData(); form.append('file', file); const pos = await share.position(); if (pos) { form.append('lat', String(pos.lat)); form.append('lng', String(pos.lng)); }
     try { const r = await api('bills/extract', { form }); setEx(r); setFields(Object.fromEntries(Object.entries(r.fields).map(([k, v]) => [k, v ?? '']))); setShown(0); setStage('review');
       let i = 0; const id = setInterval(() => { i++; setShown(i); if (i >= FIELDS.length) clearInterval(id); }, 280); }
     catch (e: any) { setErr(e.message); setStage('pick'); }
@@ -41,6 +44,7 @@ function Bill() {
       {stage === 'pick' && <div className="space-y-4">
         <Card className="p-5"><input ref={fileRef} type="file" accept="image/jpeg,image/png" capture="environment" className="sr-only" id="bill-file" data-testid="bill-file" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
           <label htmlFor="bill-file"><span className="inline-flex min-h-[56px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-7 text-lg font-semibold text-white shadow-soft hover:bg-brand-700"><Camera className="h-5 w-5" aria-hidden />Take or choose a bill photo</span></label>
+          <ShareLocation on={share.on} toggle={share.toggle} className="mt-3" />
           <p className="mt-2 text-xs text-mute">JPEG or PNG, up to 6 MB. Location data in the photo is removed on upload. Photos are deleted after 90 days.</p></Card>
         <Card className="p-5"><h2 className="font-bold">No bill handy? Use a sample bill</h2><p className="mb-3 text-sm text-mute">Sample bills are drawn with yesterday&apos;s date. Try them in order: 1, 2, 3, then 4.</p>
           <ul className="space-y-2">{SAMPLES().map((s) => <li key={s.n} className="rounded-xl bg-surface2 p-3"><div className="font-semibold">{s.title}</div><div className="text-sm text-mute">{s.blurb}</div><div className="mt-2 flex gap-2"><Button size="sm" onClick={() => trySample(s.n)} data-testid={`sample-${s.n}`} disabled={!list}>Use this sample</Button><Button size="sm" v="ghost" onClick={() => download(s.n)} disabled={!list}><Download className="h-4 w-4" aria-hidden />Download PNG</Button></div></li>)}</ul></Card></div>}

@@ -6,7 +6,7 @@ import { route, ApiError, flagOn } from '../api';
 import { uid } from '../crypto';
 import { AMENITIES, REPORT_KINDS } from '@/lib/constants';
 import { award, passport, redeem } from '../services/rewards';
-import { extract, confirm } from '../services/bills';
+import { extract, confirm, geofence } from '../services/bills';
 import { POINTS } from '@/lib/ledger';
 import { notificationProvider, storage } from '../providers';
 import { cleanImage } from '../imaging';
@@ -21,9 +21,11 @@ async function outletByCode(code: string) {
 
 // ---- amenity confirmations: "Toilet usable? yes/no" ----
 route('POST outlets/:code/confirm', {
-  auth: 'any', limit: ['vote', 12, 3600], schema: z.object({ key: z.enum(['toilet', 'air', 'food', 'atm']), yes: z.boolean() }),
+  auth: 'any', limit: ['vote', 12, 3600], schema: z.object({ key: z.enum(['toilet', 'air', 'food', 'atm']), yes: z.boolean(), lat: z.number().min(-90).max(90).optional(), lng: z.number().min(-180).max(180).optional() }),
   run: async ({ p, body, user }) => {
     const o = await outletByCode(p.code);
+    const g = geofence(o, body.lat != null && body.lng != null ? { lat: body.lat, lng: body.lng } : null);
+    if (g && !g.ok) throw new ApiError(400, `Your phone says you are ${g.km.toFixed(1)} km from this outlet. Confirmations count only from the forecourt. You can turn location off to answer from a QR scan instead.`);
     const since = new Date(Date.now() - 24 * 3600_000);
     const [mine] = await db.select().from(S.amenityVotes).where(and(eq(S.amenityVotes.outletId, o.id), eq(S.amenityVotes.key, body.key), eq(S.amenityVotes.userId, user!.id), gte(S.amenityVotes.createdAt, new Date(Date.now() - 12 * 3600_000))));
     if (mine) throw new ApiError(429, 'You already answered this for this outlet. You can answer again in 12 hours.');
@@ -89,7 +91,7 @@ route('POST reports', {
 
 // ---- bills ----
 const qrc = async () => (await cookies()).get('qrs')?.value;
-route('POST bills/extract', { auth: 'any', limit: ['bill', 15, 3600], run: async ({ body, user }) => { if (!(await flagOn('billUpload'))) throw new ApiError(503, 'Bill upload is switched off for now.'); return extract(user!.id, body.file, await qrc()); } });
+route('POST bills/extract', { auth: 'any', limit: ['bill', 15, 3600], run: async ({ body, user }) => { if (!(await flagOn('billUpload'))) throw new ApiError(503, 'Bill upload is switched off for now.'); const lat = Number(body.lat), lng = Number(body.lng); return extract(user!.id, body.file, await qrc(), Number.isFinite(lat) && Number.isFinite(lng) && body.lat !== '' && body.lat != null ? { lat, lng } : null); } });
 route('POST bills/:id/confirm', { auth: 'any', limit: ['billc', 30, 3600], run: async ({ p, body, user }) => confirm(user!.id, p.id, body.fields ?? {}, await qrc()) });
 route('GET bills', { auth: 'any', run: async ({ user }) => {
   const rows = await db.select({ b: S.bills, o: S.outlets }).from(S.bills).leftJoin(S.outlets, eq(S.outlets.id, S.bills.outletId)).where(and(eq(S.bills.userId, user!.id), sql`${S.bills.status} <> 'draft'`)).orderBy(desc(S.bills.createdAt)).limit(30);

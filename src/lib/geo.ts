@@ -12,3 +12,16 @@ export function useWhere() {
   });
   return { where, set, locate };
 }
+
+const SHARE_KEY = 'pl_share_loc';
+/** Optional "prove I am at the pump" location. Off by default; the choice is remembered on this device only. */
+export function useShareLocation() {
+  const [on, setOn] = useState(false);
+  useEffect(() => { try { setOn(localStorage.getItem(SHARE_KEY) === '1'); } catch { /* ignore */ } }, []);
+  const toggle = (v: boolean) => { setOn(v); try { localStorage.setItem(SHARE_KEY, v ? '1' : '0'); } catch { /* ignore */ } };
+  const position = (): Promise<{ lat: number; lng: number } | null> => new Promise((res) => {
+    if (!on || typeof navigator === 'undefined' || !navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { timeout: 6000, maximumAge: 60_000 });
+  });
+  return { on, toggle, position };
+}

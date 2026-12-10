@@ -1,5 +1,5 @@
 /** Auto-seed on first boot. All outlets, people and bills are synthetic. */
-import { sql } from 'drizzle-orm';
+import { sql, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import * as S from '@/db/schema';
 import { uid, hmac, encrypt, hashPassword, sha256 } from './crypto';
@@ -37,7 +37,7 @@ export const STORY = {
 
 export async function seedIfEmpty() {
   const [{ n }] = (await db.execute(sql`select count(*)::int as n from outlets`)).rows as any[];
-  if (n > 0) { await ensureStaff(); return; }
+  if (n > 0) { await ensureStaff(); await ensureEnvAdmin(); return; }
   console.log('[seed] seeding…');
   const today = todayIST();
   const days = lastNDates(30);
@@ -257,16 +257,35 @@ export async function seedIfEmpty() {
   // invites
   await db.insert(S.invites).values([{ code: 'DEMO-OWNER-KOL02', outletId: dem, dealerRole: 'owner' }, { code: 'DEMO-CREW-KOL02', outletId: dem, dealerRole: 'crew' }, { code: 'DEMO-OWNER-DEL07', outletId: 'o_del-07', dealerRole: 'owner' }]);
   await rankAll(true);
+  await ensureEnvAdmin();
   console.log('[seed] done');
 }
 
+/** A real admin from ADMIN_EMAIL / ADMIN_PASSWORD (not flagged demo). Safe to run on every boot. */
+export async function ensureEnvAdmin() {
+  if (!env.adminEmail || env.adminPassword.length < 10) return;
+  const [u] = await db.select().from(S.users).where(eq(S.users.email, env.adminEmail));
+  if (u) { if (u.role === 'admin') await db.update(S.users).set({ passwordHash: hashPassword(env.adminPassword) }).where(eq(S.users.id, u.id)); return; }
+  await db.insert(S.users).values({ id: uid('u_'), role: 'admin', name: 'Admin', email: env.adminEmail, passwordHash: hashPassword(env.adminPassword), isDemo: false, adult: true }).onConflictDoNothing();
+}
+/** DEMO_MODE only: wipe every table and seed again, so visitors always start from the same sample data. */
+export async function resetDemoData() {
+  if (!env.demo) return false;
+  const tables = ((await db.execute(sql`select tablename from pg_tables where schemaname = 'public'`)).rows as any[]).map((r) => `"${r.tablename}"`);
+  if (!tables.length) return false;
+  await db.execute(sql.raw(`truncate table ${tables.join(', ')} restart identity cascade`));
+  await seedIfEmpty();
+  console.log('[demo] nightly reset done');
+  return true;
+}
 async function ensureStaff() {
   const [{ n }] = (await db.execute(sql`select count(*)::int as n from users where role <> 'customer'`)).rows as any[];
-  if (n > 0) return;
+  if (n > 0) { const pw0 = hashPassword(env.staffPassword); await db.insert(S.users).values({ id: 'u_demo_officer_kol', role: 'officer', name: 'Demo Area Officer (Kolkata)', email: 'officer.kol@powerlab.demo', passwordHash: pw0, scope: 'Kolkata', isDemo: true, adult: true }).onConflictDoNothing(); return; }
   const pw = hashPassword(env.staffPassword);
   await db.insert(S.users).values([
     { id: 'u_demo_dealer', role: 'dealer', name: 'Demo Dealer (owner)', email: 'dealer@powerlab.demo', passwordHash: pw, outletId: 'o_' + STORY.dealerDemo.toLowerCase(), dealerRole: 'owner', isDemo: true, adult: true },
     { id: 'u_demo_officer', role: 'officer', name: 'Demo Officer', email: 'officer@powerlab.demo', passwordHash: pw, isDemo: true, adult: true },
+    { id: 'u_demo_officer_kol', role: 'officer', name: 'Demo Area Officer (Kolkata)', email: 'officer.kol@powerlab.demo', passwordHash: pw, scope: 'Kolkata', isDemo: true, adult: true },
     { id: 'u_demo_testcentre', role: 'testcentre', name: 'Demo Test Centre', email: 'testcentre@powerlab.demo', passwordHash: pw, isDemo: true, adult: true },
     { id: 'u_demo_admin', role: 'admin', name: 'Demo Admin', email: 'admin@powerlab.demo', passwordHash: pw, isDemo: true, adult: true },
   ]).onConflictDoNothing();

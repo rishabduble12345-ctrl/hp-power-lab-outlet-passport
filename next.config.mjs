@@ -17,7 +17,7 @@ const csp = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  serverExternalPackages: ['@electric-sql/pglite', 'pg', 'pdf-lib'],
+  serverExternalPackages: ['sharp', '@electric-sql/pglite', 'pg', 'pdf-lib'],
   eslint: { ignoreDuringBuilds: false },
   webpack(config) { config.resolve.alias['@'] = path.join(here, 'src'); return config; },
   async headers() {

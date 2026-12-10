@@ -52,3 +52,14 @@ describe('watchtower', () => {
     expect(k.map((x) => x.pass)).toEqual([true, true, true, true, true, true]);
   });
 });
+
+import { RANK_WEIGHTS } from '@/lib/rules';
+describe('versioned ranking weights', () => {
+  it('records the weights version with every score and a changed weight changes the score', () => {
+    const i = { band: 'amber' as const, avg3: 18, latest: 20, salesAboveTankDays: 0, missedClosesOfLast5: 0, feedSilentDays: 0, openSignals: 0, chargerMismatch: 0, daysSinceIndependentCheck: 10 };
+    const a = riskScore(i);
+    expect(a.weightsVersion).toBe(RANK_WEIGHTS.version);
+    const b = riskScore(i, { ...RANK_WEIGHTS, version: 'test', amber: 40 });
+    expect(b.weightsVersion).toBe('test'); expect(b.score).toBe(a.score + 10);
+  });
+});

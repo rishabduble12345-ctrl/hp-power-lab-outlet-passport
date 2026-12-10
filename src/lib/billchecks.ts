@@ -29,11 +29,26 @@ export function checkDate(b: BillFields, now = new Date()): Check {
   if (age > 7) return { key: 'date', ok: false, label: 'Bill is dated', detail: 'Bills older than 7 days cannot be added' };
   return { key: 'date', ok: true, label: 'Bill is dated', detail: 'Dated within the last 7 days' };
 }
-export interface PriorBill { id: string; userId: string; outletId: string; billNo: string | null; imageHash: string; dateTime: string | null; amount: number | null }
+export interface PriorBill { id: string; userId: string; outletId: string; billNo: string | null; imageHash: string; dateTime: string | null; amount: number | null; phash?: string | null }
+/** Number of differing bits between two hex hashes of equal length (Infinity if not comparable). */
+export function hamming(a: string | null | undefined, b: string | null | undefined): number {
+  if (!a || !b || a.length !== b.length) return Infinity;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) { let x = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (x) { d += x & 1; x >>= 1; } }
+  return d;
+}
+/** A re-photographed copy of the same bill: look-alike image at the same outlet, the same day and the same amount. */
+export const PHASH_MAX_BITS = 12;
+export function samePhotographedBill(b: BillFields & { outletId: string; phash?: string | null }, p: PriorBill): boolean {
+  if (p.outletId !== b.outletId || hamming(b.phash, p.phash) > PHASH_MAX_BITS) return false;
+  if (b.amount == null || p.amount == null || Math.abs(b.amount - p.amount) > 0.5) return false;
+  return !b.dateTime || !p.dateTime || b.dateTime.slice(0, 10) === p.dateTime.slice(0, 10);
+}
 /** Duplicate = same image bytes, or same outlet + bill number (+ same date when present). */
-export function findDuplicate(b: BillFields & { outletId: string; imageHash: string }, prior: PriorBill[]): PriorBill | null {
+export function findDuplicate(b: BillFields & { outletId: string; imageHash: string; phash?: string | null }, prior: PriorBill[]): PriorBill | null {
   for (const p of prior) {
     if (p.imageHash === b.imageHash) return p;
+    if (samePhotographedBill(b, p)) return p;
     if (b.billNo && p.billNo && p.outletId === b.outletId && p.billNo.trim().toLowerCase() === b.billNo.trim().toLowerCase()) {
       if (!b.dateTime || !p.dateTime || b.dateTime.slice(0, 10) === p.dateTime.slice(0, 10)) return p;
     }

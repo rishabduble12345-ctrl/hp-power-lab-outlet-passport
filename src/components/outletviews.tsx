@@ -9,6 +9,8 @@ import { AmenityIcon, amLabel, tierLabel } from './amenities';
 import { FUEL_LABEL, PEOPLE_KEYS, AMENITIES } from '@/lib/constants';
 import { claimLabel, claimMeaning, claimSentence, type Level } from '@/lib/claims';
 import { useLocale } from 'next-intl';
+import { useShareLocation } from '@/lib/geo';
+import { ShareLocation } from './sharelocation';
 
 export function ProofSection({ d, pump }: { d: any; pump?: number | null }) {
   const lang = useLocale() as 'en' | 'hi';
@@ -49,12 +51,14 @@ export function PricesSection({ d }: { d: any }) {
 
 export function AmenitiesSection({ d, canVote, onVoted }: { d: any; canVote?: boolean; onVoted?: () => void }) {
   const [msg, setMsg] = useState<{ k: string; text: string; tone: 'ok' | 'warn' | 'bad' }[]>([]);
+  const share = useShareLocation();
   const vote = async (key: string, yes: boolean) => {
-    try { const r = await api(`outlets/${d.outlet.code}/confirm`, { body: { key, yes } }); setMsg((m) => [{ k: key, text: r.message + (r.points ? ` +${r.points} points.` : ''), tone: r.state === 'disputed' ? 'warn' : 'ok' }, ...m]); onVoted?.(); }
+    try { const pos = await share.position(); const r = await api(`outlets/${d.outlet.code}/confirm`, { body: { key, yes, ...(pos ?? {}) } }); setMsg((m) => [{ k: key, text: r.message + (r.points ? ` +${r.points} points.` : ''), tone: r.state === 'disputed' ? 'warn' : 'ok' }, ...m]); onVoted?.(); }
     catch (e: any) { setMsg((m) => [{ k: key, text: e.status === 401 || /sign in/i.test(e.message) ? 'Sign in to confirm. Browsing never needs a login.' : e.message, tone: 'bad' }, ...m]); }
   };
   return (
     <div className="space-y-3">
+      {canVote && <ShareLocation on={share.on} toggle={share.toggle} />}
       <ul className="grid gap-3 sm:grid-cols-2">{d.amenities.filter((a: any) => AMENITIES.some((x) => x.key === a.key)).map((a: any) => {
         const def = AMENITIES.find((x) => x.key === a.key)!;
         const status = a.disputed ? 'Disputed' : a.status === 'working' ? (a.stale ? 'Not recently confirmed' : 'Working') : a.status === 'not_working' ? 'Not working' : 'Not available';

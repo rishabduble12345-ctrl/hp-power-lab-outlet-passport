@@ -7,6 +7,7 @@ import type { Role } from '../auth';
 import { uid } from '../crypto';
 import { closeSheet, submitClose, dealerOutlet, needDealerRole, dealerProof, liveStatus, insights } from '../services/dealer';
 import { notificationProvider } from '../providers';
+import { dealerCopilot } from '../services/agents';
 import { env } from '../env';
 import Anthropic from '@anthropic-ai/sdk';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
@@ -81,6 +82,7 @@ const TEMPLATES: Record<string, string> = {
   charger_dead: 'Thank you for reporting this. We have marked the charger and asked our technician to look at it.',
   unsafe: 'Thank you. Safety comes first. Our manager is walking the forecourt now.',
 };
+route('POST dealer/copilot', { auth: D, limit: ['copilot', 30, 3600], schema: z.object({ question: z.string().max(300).optional() }), run: async ({ user, body }) => dealerCopilot(dealerOutlet(user!), body.question ?? '', user!.role) });
 route('POST dealer/inbox/:id/draft', { auth: D, limit: ['draft', 30, 3600], run: async ({ p, user }) => {
   needDealerRole(user!, ['owner', 'manager']);
   const [r] = await db.select().from(S.reports).where(and(eq(S.reports.id, p.id), eq(S.reports.outletId, dealerOutlet(user!))));

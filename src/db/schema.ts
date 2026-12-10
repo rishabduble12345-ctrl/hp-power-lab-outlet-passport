@@ -8,7 +8,7 @@ export const users = pgTable('users', {
   id: id(), role: text('role').notNull().default('customer'), name: text('name'),
   phoneHash: text('phone_hash'), phoneEnc: text('phone_enc'), email: text('email'), passwordHash: text('password_hash'),
   city: text('city'), consentVersion: text('consent_version'), consentAt: ts('consent_at'), adult: boolean('adult').default(false),
-  lang: text('lang').default('en'), outletId: text('outlet_id'), dealerRole: text('dealer_role'), isDemo: boolean('is_demo').default(false),
+  lang: text('lang').default('en'), scope: text('scope'), outletId: text('outlet_id'), dealerRole: text('dealer_role'), isDemo: boolean('is_demo').default(false),
   deletedAt: ts('deleted_at'), createdAt: ts('created_at').defaultNow().notNull(),
 }, (t) => [uniqueIndex('users_phone_hash').on(t.phoneHash), uniqueIndex('users_email').on(t.email)]);
 
@@ -69,7 +69,7 @@ export const offers = pgTable('offers', {
 export const bills = pgTable('bills', {
   id: id(), userId: text('user_id').notNull(), outletId: text('outlet_id'), status: text('status').notNull(), reason: text('reason'), imageHash: text('image_hash').notNull(), fileId: text('file_id'),
   fields: jsonb('fields').$type<Record<string, any>>().notNull(), confidence: jsonb('confidence').$type<Record<string, number>>().notNull(), checks: jsonb('checks').$type<any[]>().notNull(),
-  billNo: text('bill_no'), dateTime: text('date_time'), amount: doublePrecision('amount'), reader: text('reader'), createdAt: ts('created_at').defaultNow().notNull(), flagged: boolean('flagged').default(false),
+  billNo: text('bill_no'), dateTime: text('date_time'), amount: doublePrecision('amount'), reader: text('reader'), createdAt: ts('created_at').defaultNow().notNull(), flagged: boolean('flagged').default(false), phash: text('phash'),
 }, (t) => [index('bills_user').on(t.userId), index('bills_hash').on(t.imageHash)]);
 export const files = pgTable('files', { id: id(), mime: text('mime').notNull(), data: bytea('data').notNull(), createdAt: ts('created_at').defaultNow().notNull(), purgeAt: ts('purge_at').notNull() });
 export const ledger = pgTable('ledger', {
@@ -101,3 +101,7 @@ export const audit = pgTable('audit', { id: id(), actor: text('actor'), action: 
 export const settings = pgTable('settings', { key: text('key').primaryKey(), value: jsonb('value').$type<any>().notNull() });
 export const invites = pgTable('invites', { code: text('code').primaryKey(), outletId: text('outlet_id').notNull(), dealerRole: text('dealer_role').notNull(), usedBy: text('used_by') });
 export const statusToggles = pgTable('status_toggles', { outletId: text('outlet_id').notNull(), key: text('key').notNull(), value: text('value').notNull(), expiresAt: ts('expires_at'), updatedAt: ts('updated_at').defaultNow() }, (t) => [primaryKey({ columns: [t.outletId, t.key] })]);
+
+export const agentRuns = pgTable('agent_runs', {
+  id: id(), agent: text('agent').notNull(), actorRole: text('actor_role'), mode: text('mode').notNull(), input: text('input').notNull(), output: text('output').notNull(), tools: jsonb('tools').$type<string[]>().default([]).notNull(), ms: integer('ms').notNull().default(0), createdAt: ts('created_at').defaultNow().notNull(),
+}, (t) => [index('agent_runs_agent').on(t.agent, t.createdAt)]);

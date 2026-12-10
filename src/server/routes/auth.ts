@@ -46,7 +46,7 @@ route('POST auth/staff', {
   },
 });
 route('POST auth/demo', {
-  schema: z.object({ role: z.enum(['customer', 'dealer', 'officer', 'testcentre', 'admin']) }), limit: ['demo', 30, 3600],
+  schema: z.object({ role: z.enum(['customer', 'dealer', 'officer', 'officer_kol', 'testcentre', 'admin']) }), limit: ['demo', 30, 3600],
   run: async ({ body }) => {
     if (!env.demo) throw new ApiError(403, 'Demo access is switched off.');
     const [u] = await db.select().from(S.users).where(eq(S.users.id, `u_demo_${body.role}`));

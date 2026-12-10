@@ -1,3 +1,4 @@
+import { watchtowerAnalyst, fraudTriage, recentRuns } from '../services/agents';
 import { z } from 'zod';
 import { and, eq, desc, inArray, sql, gte } from 'drizzle-orm';
 import { db } from '@/db';
@@ -5,7 +6,7 @@ import * as S from '@/db/schema';
 import { route, ApiError } from '../api';
 import type { Role } from '../auth';
 import { uid, decrypt, maskPhone } from '../crypto';
-import { queue, feedHealth, kpiBoard, randomVisits, rankAll, inputsFor, rankOutlet } from '../services/watch';
+import { queue, feedHealth, kpiBoard, randomVisits, rankAll, inputsFor, rankOutlet, scopeCities, inScope, needScope, needOutletScope } from '../services/watch';
 import { proofFor } from '../services/proof';
 import { addDays, todayIST } from '@/lib/dates';
 import { notificationProvider, storage } from '../providers';
@@ -17,21 +18,21 @@ const O: Role[] = ['officer'], T: Role[] = ['testcentre'], A: Role[] = ['admin']
 const audit = (actor: string, action: string, entity: string, entityId: string, data: any = {}) => db.insert(S.audit).values({ id: uid('a_'), actor, action, entity, entityId, data });
 
 // ================= WATCHTOWER (internal) =================
-route('GET watchtower/requests', { auth: O, run: async () => { const rows = await db.select({ r: S.checkRequests, o: S.outlets }).from(S.checkRequests).innerJoin(S.outlets, eq(S.outlets.id, S.checkRequests.outletId)).where(eq(S.checkRequests.status, 'open')); return { requests: rows.map(({ r, o }) => ({ id: r.id, code: o.code, name: o.name, createdAt: r.createdAt })) }; } });
+route('GET watchtower/requests', { auth: O, run: async ({ user }) => { const rows = await db.select({ r: S.checkRequests, o: S.outlets }).from(S.checkRequests).innerJoin(S.outlets, eq(S.outlets.id, S.checkRequests.outletId)).where(eq(S.checkRequests.status, 'open')); return { requests: rows.filter(({ o }) => inScope(user!, o.city)).map(({ r, o }) => ({ id: r.id, code: o.code, name: o.name, createdAt: r.createdAt })) }; } });
 route('POST watchtower/requests/:id/assign', { auth: O, schema: z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }), run: async ({ p, body, user }) => {
-  const [r] = await db.select().from(S.checkRequests).where(eq(S.checkRequests.id, p.id)); if (!r) throw new ApiError(404, 'Request not found');
+  const [r] = await db.select().from(S.checkRequests).where(eq(S.checkRequests.id, p.id)); if (!r) throw new ApiError(404, 'Request not found'); await needOutletScope(user!, r.outletId);
   const id = uid('vi_'); await db.insert(S.visits).values({ id, outletId: r.outletId, officerId: user!.id, scheduledFor: body.date, status: 'assigned' }); await db.update(S.checkRequests).set({ status: 'assigned' }).where(eq(S.checkRequests.id, r.id)); await audit(user!.id, 'visit.from_request', 'visit', id, { request: r.id }); return { ok: true, visitId: id };
 } });
-route('GET watchtower/queue', { auth: O, run: async ({ q }) => ({ internal: true, alerts: await queue({ region: q.get('region') || undefined, band: q.get('band') || undefined, level: q.get('level') ? Number(q.get('level')) : undefined, status: q.get('status') || 'active' }), note: 'Ranking only says where to look first. Nothing here fines, suspends or shames anyone. A named officer reviews each alert.' }) });
+route('GET watchtower/queue', { auth: O, run: async ({ q, user }) => ({ internal: true, scope: scopeCities(user!), alerts: await queue({ cities: scopeCities(user!), region: q.get('region') || undefined, band: q.get('band') || undefined, level: q.get('level') ? Number(q.get('level')) : undefined, status: q.get('status') || 'active' }), note: 'Ranking only says where to look first. Nothing here fines, suspends or shames anyone. A named officer reviews each alert.' }) });
 route('POST watchtower/refresh', { auth: O, run: async ({ user }) => { await rankAll(); await audit(user!.id, 'ranking.refresh', 'system', 'all'); return { ok: true }; } });
-route('GET watchtower/alerts/:id', { auth: O, run: async ({ p }) => {
-  const [a] = await db.select().from(S.alerts).where(eq(S.alerts.id, p.id)); if (!a) throw new ApiError(404, 'Alert not found');
+route('GET watchtower/alerts/:id', { auth: O, run: async ({ p, user }) => {
+  const [a] = await db.select().from(S.alerts).where(eq(S.alerts.id, p.id)); if (!a) throw new ApiError(404, 'Alert not found'); await needOutletScope(user!, a.outletId);
   const [o] = await db.select().from(S.outlets).where(eq(S.outlets.id, a.outletId));
   const vs = await db.select().from(S.visits).where(eq(S.visits.alertId, a.id));
   return { alert: a, outlet: { code: o.code, name: o.name, city: o.city }, visits: vs };
 } });
 route('POST watchtower/alerts/:id/review', { auth: O, schema: z.object({ decision: z.enum(['accept', 'dismiss']), note: z.string().max(400).optional() }), run: async ({ p, user, body }) => {
-  const [a] = await db.select().from(S.alerts).where(eq(S.alerts.id, p.id)); if (!a) throw new ApiError(404, 'Alert not found');
+  const [a] = await db.select().from(S.alerts).where(eq(S.alerts.id, p.id)); if (!a) throw new ApiError(404, 'Alert not found'); await needOutletScope(user!, a.outletId);
   if (a.status !== 'open') throw new ApiError(409, 'This alert has already been reviewed.');
   const status = body.decision === 'accept' ? 'reviewed' : 'dismissed';
   await db.update(S.alerts).set({ status, reviewedBy: user!.name ?? user!.id, reviewedAt: new Date() }).where(eq(S.alerts.id, a.id));
@@ -39,7 +40,7 @@ route('POST watchtower/alerts/:id/review', { auth: O, schema: z.object({ decisio
   return { ok: true, status };
 } });
 route('POST watchtower/alerts/:id/assign', { auth: O, schema: z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }), run: async ({ p, user, body }) => {
-  const [a] = await db.select().from(S.alerts).where(eq(S.alerts.id, p.id)); if (!a) throw new ApiError(404, 'Alert not found');
+  const [a] = await db.select().from(S.alerts).where(eq(S.alerts.id, p.id)); if (!a) throw new ApiError(404, 'Alert not found'); await needOutletScope(user!, a.outletId);
   if (a.status !== 'reviewed') throw new ApiError(409, 'An officer must review the alert before a visit is assigned.');
   const id = uid('vi_');
   await db.insert(S.visits).values({ id, alertId: a.id, outletId: a.outletId, officerId: user!.id, scheduledFor: body.date, status: 'assigned' });
@@ -47,15 +48,15 @@ route('POST watchtower/alerts/:id/assign', { auth: O, schema: z.object({ date: z
   await audit(user!.id, 'visit.assigned', 'visit', id, { alert: a.id, date: body.date });
   return { ok: true, visitId: id };
 } });
-route('GET watchtower/visits', { auth: O, run: async () => {
-  const rows = await db.select({ v: S.visits, o: S.outlets }).from(S.visits).innerJoin(S.outlets, eq(S.outlets.id, S.visits.outletId)).orderBy(desc(S.visits.createdAt)).limit(60);
+route('GET watchtower/visits', { auth: O, run: async ({ user }) => {
+  const rows = (await db.select({ v: S.visits, o: S.outlets }).from(S.visits).innerJoin(S.outlets, eq(S.outlets.id, S.visits.outletId)).orderBy(desc(S.visits.createdAt)).limit(200)).filter(({ o }) => inScope(user!, o.city)).slice(0, 60);
   const nz = await db.select().from(S.nozzles).where(inArray(S.nozzles.outletId, rows.map((r) => r.o.id).concat('none')));
   return { visits: rows.map(({ v, o }) => ({ ...v, code: o.code, name: o.name, city: o.city, nozzles: nz.filter((n) => n.outletId === o.id).sort((a, b) => a.number - b.number).map((n) => ({ id: n.id, number: n.number, fuel: n.fuel })) })) };
 } });
 const CHECKLIST = ['Seal and calibration plate intact', 'Ran 5 L test on each nozzle with a standard measure', 'Price board matches published price', 'Daily close log on site', 'Water probe checked on each tank'];
 route('GET watchtower/checklist', { auth: O, run: async () => ({ items: CHECKLIST }) });
 route('POST watchtower/visits/:id/checklist', { auth: O, schema: z.object({ items: z.record(z.string(), z.boolean()) }), run: async ({ p, user, body }) => {
-  const [v] = await db.select().from(S.visits).where(eq(S.visits.id, p.id)); if (!v) throw new ApiError(404, 'Visit not found');
+  const [v] = await db.select().from(S.visits).where(eq(S.visits.id, p.id)); if (!v) throw new ApiError(404, 'Visit not found'); await needOutletScope(user!, v.outletId);
   if (v.status === 'closed') throw new ApiError(409, 'This visit is closed.');
   await db.update(S.visits).set({ checklist: body.items, status: 'in_progress' }).where(eq(S.visits.id, v.id));
   await audit(user!.id, 'visit.checklist', 'visit', v.id, body.items); return { ok: true };
@@ -63,7 +64,7 @@ route('POST watchtower/visits/:id/checklist', { auth: O, schema: z.object({ item
 route('POST watchtower/visits/:id/outcome', {
   auth: O, schema: z.object({ outcome: z.enum(['ok', 'fix_needed', 'recalibration', 'escalate']), findings: z.record(z.string(), z.number().min(-500).max(500)), notes: z.string().max(500).optional() }),
   run: async ({ p, user, body }) => {
-    const [v] = await db.select().from(S.visits).where(eq(S.visits.id, p.id)); if (!v) throw new ApiError(404, 'Visit not found');
+    const [v] = await db.select().from(S.visits).where(eq(S.visits.id, p.id)); if (!v) throw new ApiError(404, 'Visit not found'); await needOutletScope(user!, v.outletId);
     if (v.status === 'closed') throw new ApiError(409, 'This visit is closed.');
     const nz = await db.select().from(S.nozzles).where(eq(S.nozzles.outletId, v.outletId));
     for (const n of nz) if (body.findings[n.id] == null) throw new ApiError(400, `Enter the 5 L test result (ml off) for pump ${n.number}.`);
@@ -80,7 +81,7 @@ route('POST watchtower/visits/:id/outcome', {
   },
 });
 route('POST watchtower/visits/:id/close', { auth: O, run: async ({ p, user }) => {
-  const [v] = await db.select().from(S.visits).where(eq(S.visits.id, p.id)); if (!v) throw new ApiError(404, 'Visit not found');
+  const [v] = await db.select().from(S.visits).where(eq(S.visits.id, p.id)); if (!v) throw new ApiError(404, 'Visit not found'); await needOutletScope(user!, v.outletId);
   if (!v.outcome) throw new ApiError(409, 'Record an outcome before closing.');
   await db.update(S.visits).set({ status: 'closed', closedAt: new Date() }).where(eq(S.visits.id, v.id));
   if (v.alertId) await db.update(S.alerts).set({ status: 'closed' }).where(eq(S.alerts.id, v.alertId));
@@ -88,9 +89,9 @@ route('POST watchtower/visits/:id/close', { auth: O, run: async ({ p, user }) =>
   await audit(user!.id, 'visit.closed', 'visit', v.id);
   return { ok: true };
 } });
-route('POST watchtower/random', { auth: O, run: async ({ user }) => randomVisits(user!.id) });
-route('GET watchtower/outlet/:code', { auth: O, run: async ({ p }) => {
-  const [o] = await db.select().from(S.outlets).where(eq(S.outlets.code, p.code.toUpperCase())); if (!o) throw new ApiError(404, 'Outlet not found');
+route('POST watchtower/random', { auth: O, run: async ({ user }) => randomVisits(user!.id, scopeCities(user!)) });
+route('GET watchtower/outlet/:code', { auth: O, run: async ({ p, user }) => {
+  const [o] = await db.select().from(S.outlets).where(eq(S.outlets.code, p.code.toUpperCase())); if (!o) throw new ApiError(404, 'Outlet not found'); needScope(user!, o.city);
   const [proof] = [...(await proofFor([o.id], true)).values()];
   const inputs = await inputsFor(o.id);
   const [als, vis, reps, au, cl] = await Promise.all([
@@ -106,7 +107,7 @@ route('GET watchtower/outlet/:code', { auth: O, run: async ({ p }) => {
   ].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, 40);
   return { internal: true, outlet: { code: o.code, name: o.name, city: o.city }, nozzles: proof.nozzles, inputs, closes: cl.map((c) => ({ date: c.date, sec: c.durationSec })), timeline };
 } });
-route('GET watchtower/feed', { auth: O, run: async () => feedHealth() });
+route('GET watchtower/feed', { auth: O, run: async ({ user }) => feedHealth(scopeCities(user!)) });
 route('GET watchtower/kpi', { auth: O, run: async () => kpiBoard() });
 
 // ================= TEST CENTRE =================
@@ -156,6 +157,9 @@ route('PUT admin/settings/:key', { auth: A, schema: z.object({ value: z.any() })
 route('GET admin/vouchers', { auth: A, run: async () => ({ vouchers: await db.select().from(S.vouchers).orderBy(S.vouchers.id) }) });
 route('PUT admin/vouchers/:id', { auth: A, schema: z.object({ cost: z.number().int().min(1).max(100000), stock: z.number().int().min(0).max(100000), active: z.boolean() }), run: async ({ p, body, user }) => { await db.update(S.vouchers).set(body).where(eq(S.vouchers.id, p.id)); await audit(user!.id, 'voucher.update', 'voucher', p.id, body); return { ok: true }; } });
 route('POST admin/vouchers', { auth: A, schema: z.object({ brand: z.string().min(2).max(40), title: z.string().min(3).max(80), cost: z.number().int().min(1), stock: z.number().int().min(0) }), run: async ({ body, user }) => { const id = uid('v_'); await db.insert(S.vouchers).values({ id, ...body }); await audit(user!.id, 'voucher.create', 'voucher', id); return { ok: true }; } });
+route('POST watchtower/analyst', { auth: O, limit: ['analyst', 40, 3600], schema: z.object({ alertId: z.string().max(40).optional() }), run: async ({ user, body }) => { const r = await watchtowerAnalyst(body.alertId ?? null, user!.role, user!); if (!r) throw new ApiError(404, 'Alert not found'); return r; } });
+route('GET admin/agents', { auth: A, run: async () => recentRuns() });
+route('GET admin/fraud/summary', { auth: A, run: async ({ user }) => fraudTriage(user!.role) });
 route('GET admin/fraud', { auth: A, run: async () => {
   const rows = await db.select({ b: S.bills, o: S.outlets }).from(S.bills).leftJoin(S.outlets, eq(S.outlets.id, S.bills.outletId)).where(eq(S.bills.flagged, true)).orderBy(desc(S.bills.createdAt)).limit(50);
   return { items: rows.map(({ b, o }) => ({ id: b.id, user: b.userId.slice(0, 8) + '…', outlet: o?.name ?? null, status: b.status, reason: b.reason, createdAt: b.createdAt, amount: b.amount })) };

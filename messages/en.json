@@ -1,5 +1,5 @@
 {
-  "banner": "Concept environment: sample outlets, sample data, no real SMS or payments",
+  "banner": "Demo environment: sample outlets and sample rewards",
   "skip": "Skip to content",
   "nav": { "discover": "Find a pump", "scan": "Scan pump QR", "passport": "My Passport", "rewards": "Rewards", "how": "How it works", "dealers": "For dealers", "customers": "For customers", "levels": "What each level means", "faq": "FAQ", "signin": "Sign in", "signout": "Sign out", "account": "Account", "dealer": "Dealer portal", "watchtower": "Watchtower", "testcentre": "Test centre", "admin": "Admin", "demo": "Try the demo", "menu": "Menu", "inbox": "Inbox" },
   "home": { "title": "Every litre, proven.", "sub": "See what has been checked at a pump, scan its QR, upload your bill and earn rewards. Dealers prove their daily 5-litre test in under a minute. Plain dates, plain words.", "cta1": "Find a pump", "cta2": "Scan pump QR", "ladder": "The proof ladder", "ladderSub": "Five steps. Each one says who checked, and when. Only the top step is called by its strongest name.", "forDealers": "Dealers: close the day in under 60 seconds", "forCustomers": "Customers: bills, stamps and sample rewards" },

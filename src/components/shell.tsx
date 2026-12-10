@@ -8,7 +8,7 @@ import { BrandMark } from './brand';
 import { Button, cn } from './ui';
 import { api, useMe } from '@/lib/api';
 
-export const ROLE_HOME: Record<string, string> = { customer: '/passport', dealer: '/dealer', officer: '/watchtower', testcentre: '/test-centre', admin: '/admin' };
+export const ROLE_HOME: Record<string, string> = { customer: '/passport', dealer: '/dealer', officer: '/watchtower', officer_kol: '/watchtower', testcentre: '/test-centre', admin: '/admin' };
 
 export function Banner() {
   const t = useTranslations();
@@ -28,7 +28,7 @@ export function ThemeToggle() {
 export function DemoSwitcher() {
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState('');
   const t = useTranslations('nav');
-  const roles = [['customer', 'Customer'], ['dealer', 'Dealer'], ['officer', 'Officer'], ['testcentre', 'Test centre'], ['admin', 'Admin']] as const;
+  const roles = [['customer', 'Customer'], ['dealer', 'Dealer'], ['officer', 'Officer (all areas)'], ['officer_kol', 'Area officer (Kolkata)'], ['testcentre', 'Test centre'], ['admin', 'Admin']] as const;
   const go = async (r: string) => { setBusy(r); try { await api('auth/demo', { body: { role: r } }); window.location.href = ROLE_HOME[r]; } catch { setBusy(''); } };
   return (
     <div className="relative">

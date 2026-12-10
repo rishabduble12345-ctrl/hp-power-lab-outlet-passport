@@ -30,3 +30,15 @@ function cleanJpeg(b: Buffer): Cleaned {
   }
   return { buf: Buffer.concat(out), mime: 'image/jpeg', marker: null };
 }
+
+/** 256-bit difference hash (16x16 grid, 17x16 samples) as 64 hex chars. Null if the image cannot be decoded. */
+export async function perceptualHash(buf: Buffer): Promise<string | null> {
+  try {
+    const sharp = (await import('sharp')).default;
+    const { data } = await sharp(buf, { failOn: 'none' }).greyscale().resize(17, 16, { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true });
+    let bits = '';
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) bits += data[y * 17 + x] > data[y * 17 + x + 1] ? '1' : '0';
+    let hex = ''; for (let i = 0; i < 256; i += 4) hex += parseInt(bits.slice(i, i + 4), 2).toString(16);
+    return hex;
+  } catch { return null; }
+}

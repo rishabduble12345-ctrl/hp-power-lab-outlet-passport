@@ -5,7 +5,8 @@ import { claimLabel, claimSentence, mayUseVerifiedWording } from '@/lib/claims';
 
 const ROOT = path.resolve(__dirname, '..');
 const SCAN_DIRS = ['src', 'messages', 'tests', 'e2e', 'public', 'scripts', 'render.yaml'];
-const ALLOWED = new Set(['src/lib/claims.ts', 'tests/claims.test.ts']);
+// The eval files list the strong words only to assert that replies never misuse them.
+const ALLOWED = new Set(['src/lib/claims.ts', 'tests/claims.test.ts', 'tests/evals/assistant.cases.ts', 'tests/evals/assistant.test.ts']);
 function walk(p: string, out: string[] = []) {
   if (!fs.existsSync(p)) return out;
   const st = fs.statSync(p);
@@ -40,7 +41,7 @@ describe('claims ladder', () => {
     for (const f of files) {
       const rel = path.relative(ROOT, f);
       if (ALLOWED.has(rel)) continue;
-      if (/\b(students?|teams?|competitions?)\b/i.test(fs.readFileSync(f, 'utf8'))) bad.push(rel);
+      if (/\b(students?|teams?|competitions?|case stud(y|ies))\b/i.test(fs.readFileSync(f, 'utf8'))) bad.push(rel);
     }
     expect(bad).toEqual([]);
   });
