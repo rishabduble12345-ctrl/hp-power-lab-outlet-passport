@@ -17,7 +17,7 @@ export function Banner() {
 
 export function LangToggle() {
   const lang = useLocale(); const router = useRouter();
-  return <button className="inline-flex min-h-touch items-center gap-1 rounded-xl px-3 text-sm font-semibold hover:bg-surface2" aria-label="Language: English or Hindi" onClick={() => { document.cookie = `lang=${lang === 'en' ? 'hi' : 'en'}; path=/; max-age=31536000; samesite=lax`; router.refresh(); }}><Languages className="h-4 w-4" aria-hidden />{lang === 'en' ? 'हिन्दी' : 'English'}</button>;
+  return <button className="inline-flex min-h-touch items-center gap-1 rounded-xl px-3 text-sm font-semibold hover:bg-surface2" aria-label={lang === 'en' ? 'हिन्दी, switch the language to Hindi' : 'English, switch the language to English'} onClick={() => { document.cookie = `lang=${lang === 'en' ? 'hi' : 'en'}; path=/; max-age=31536000; samesite=lax`; router.refresh(); }}><Languages className="h-4 w-4" aria-hidden />{lang === 'en' ? 'हिन्दी' : 'English'}</button>;
 }
 export function ThemeToggle() {
   const [dark, setDark] = useState(false);

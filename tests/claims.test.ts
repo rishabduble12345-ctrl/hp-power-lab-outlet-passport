@@ -5,8 +5,8 @@ import { claimLabel, claimSentence, mayUseVerifiedWording } from '@/lib/claims';
 
 const ROOT = path.resolve(__dirname, '..');
 const SCAN_DIRS = ['src', 'messages', 'tests', 'e2e', 'public', 'scripts', 'render.yaml'];
-// The eval files list the strong words only to assert that replies never misuse them.
-const ALLOWED = new Set(['src/lib/claims.ts', 'tests/claims.test.ts', 'tests/evals/assistant.cases.ts', 'tests/evals/assistant.test.ts']);
+// The eval and access specs name the strong words only to assert that nothing but level 4 ever shows them.
+const ALLOWED = new Set(['src/lib/claims.ts', 'tests/claims.test.ts', 'tests/evals/assistant.cases.ts', 'tests/evals/assistant.test.ts', 'e2e/extra.spec.ts']);
 function walk(p: string, out: string[] = []) {
   if (!fs.existsSync(p)) return out;
   const st = fs.statSync(p);

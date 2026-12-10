@@ -27,6 +27,6 @@ export default function Page() {
     <section aria-labelledby="sg-notice"><h2 id="sg-notice" className="mb-2 text-xl font-bold">Notices and facts</h2>
       <Notice>{fact('tolerance').text}</Notice><p className="mt-1 text-xs text-mute">Source: {fact('tolerance').source}</p></section>
     <section aria-labelledby="sg-tok"><h2 id="sg-tok" className="mb-2 text-xl font-bold">Tokens</h2>
-      <Card className="p-5"><pre className="overflow-x-auto text-xs">{JSON.stringify(tokens, null, 2)}</pre></Card></section>
+      <Card className="p-5"><pre tabIndex={0} aria-label="Design tokens" className="overflow-x-auto text-xs">{JSON.stringify(tokens, null, 2)}</pre></Card></section>
   </Container>;
 }
