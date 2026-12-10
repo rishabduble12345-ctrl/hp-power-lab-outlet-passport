@@ -28,8 +28,11 @@ test.describe('5. certificate approval lifts a nozzle to level 4', () => {
     await demo(page, 'testcentre');
     await page.goto('/test-centre');
     await page.getByLabel('Find the outlet').fill('BLR-08');
-    await expect(page.getByTestId('nozzle').locator('option', { hasText: 'Pump 1' }).first()).toBeAttached();
-    const opt = await page.getByTestId('nozzle').locator('option', { hasText: 'Pump 1' }).first().getAttribute('value');
+    // wait for the search to narrow to BLR-08 only, so the nozzle can never come from another outlet's stale list
+    const group = page.getByTestId('nozzle').locator('optgroup[label*="BLR-08"]');
+    await expect(group).toHaveCount(1);
+    await expect(page.getByTestId('nozzle').locator('optgroup')).toHaveCount(1);
+    const opt = await group.locator('option', { hasText: 'Pump 1' }).first().getAttribute('value');
     await page.getByTestId('nozzle').selectOption(opt!);
     await page.getByTestId('refno').fill(ref);
     await page.getByTestId('certfile').setInputFiles({ name: 'cert.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF') });
@@ -43,9 +46,10 @@ test.describe('5. certificate approval lifts a nozzle to level 4', () => {
     await demo(admin, 'admin');
     await admin.goto('/admin');
     await admin.getByRole('tab', { name: 'Certificates' }).click();
-    const row = admin.getByTestId('cert-row').filter({ hasText: 'BLR-08' }).filter({ hasText: ref }).or(admin.getByTestId('cert-row').filter({ hasText: /pump 1/ }).first());
-    await row.first().getByTestId('approve-cert').click();
-    await expect(admin.getByText(/approved|level 4/i).first()).toBeVisible();
+    const row = admin.getByTestId('cert-row').filter({ hasText: ref });
+    await expect(row).toHaveCount(1);
+    await row.getByTestId('approve-cert').click();
+    await expect(admin.getByText(/Approved\. The nozzle now shows the top level/)).toBeVisible();
     const after = await (await admin.request.get('/api/outlets/BLR-08')).json();
     expect(after.proof.nozzles.find((n: any) => n.number === 1).level).toBe(4);
     await admin.goto('/outlet/BLR-08');
