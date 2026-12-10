@@ -25,6 +25,10 @@ function addTextChunk(png: Uint8Array, key: string, text: string): Uint8Array {
 
 export async function sampleBlob(def: SampleDef, prices: Record<string, number>): Promise<Blob> {
   const f = { ...def.fields };
+  // Fresh bill numbers each time so many visitors can try the demo; sample 4 repeats the number of the last sample 1 you made.
+  const fresh = `SMP-${Math.floor(10000 + Math.random() * 89999)}`;
+  f.billNo = def.n === 4 ? localStorage.getItem('pl_sample1_no') ?? fresh : fresh;
+  if (def.n === 1) localStorage.setItem('pl_sample1_no', f.billNo);
   const rate = prices[`${f.outletCode}:${f.product.toLowerCase()}`] ?? 100;
   f.rate = rate;
   if (def.n === 3) f.amount = 1900; else f.amount = Math.round(f.litres * rate * 100) / 100;

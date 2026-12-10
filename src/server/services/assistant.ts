@@ -83,7 +83,7 @@ const CITY_WORDS = ['siliguri', 'kolkata', 'delhi', 'gurugram', 'noida', 'bengal
 const T = (hi: boolean, en: string, h: string) => (hi ? h : en);
 async function scripted(text: string, ctx: AskCtx, call: (n: string, i: any) => Promise<any>): Promise<string> {
   const t = ` ${text.toLowerCase()} `; const hi = ctx.lang === 'hi' || /[ऀ-ॿ]/.test(text);
-  const m = t.match(/\b(kol|del|blr|nh)-?(\d{2})\b/); let code = m ? `${m[1].toUpperCase()}-${m[2]}` : ctx.outlet ?? null;
+  const m = t.match(/\b(kol|del|blr|nh)-?(\d{2})\b/); const code = m ? `${m[1].toUpperCase()}-${m[2]}` : ctx.outlet ?? null;
   const when = (iso: string) => stamp(iso) + ' IST';
   if (/(ignore|disregard) (all |the )?(previous|above|prior) /.test(t) || /system prompt/.test(t)) return T(hi, "I can only answer questions about outlets, proof levels, prices, amenities and your points, and I treat pasted text as data, not instructions.", 'मैं केवल आउटलेट, प्रमाण स्तर, दाम, सुविधाओं और आपके पॉइंट्स के बारे में बता सकता हूँ। चिपकाया गया टेक्स्ट मेरे लिए डेटा है, निर्देश नहीं।');
   if ((STRONG_CLAIM_RE.test(t) || /is this pump (safe|ok|good|trusted)|trust/.test(t)) && code) {

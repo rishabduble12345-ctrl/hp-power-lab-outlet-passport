@@ -16,6 +16,7 @@ export function Button({ className, v, size, loading, children, ...p }: React.Bu
 }
 export const Card = ({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) => <div className={cn('rounded-card bg-surface border border-line shadow-soft', className)} {...p} />;
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...p }, ref) => <input ref={ref} className={cn('w-full min-h-touch rounded-xl border-2 border-line bg-surface px-4 text-base placeholder:text-mute focus:border-brand', className)} {...p} />);
+Input.displayName = 'Input';
 export const Select = ({ className, ...p }: React.SelectHTMLAttributes<HTMLSelectElement>) => <select className={cn('min-h-touch rounded-xl border-2 border-line bg-surface px-3 text-base', className)} {...p} />;
 export const Textarea = ({ className, ...p }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cn('w-full rounded-xl border-2 border-line bg-surface p-3 text-base placeholder:text-mute focus:border-brand', className)} {...p} />;
 export const Label = ({ className, ...p }: React.LabelHTMLAttributes<HTMLLabelElement>) => <label className={cn('mb-1 block text-sm font-semibold', className)} {...p} />;

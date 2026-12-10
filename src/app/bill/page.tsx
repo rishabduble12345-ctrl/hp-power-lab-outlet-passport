@@ -28,7 +28,7 @@ function Bill() {
       let i = 0; const id = setInterval(() => { i++; setShown(i); if (i >= FIELDS.length) clearInterval(id); }, 280); }
     catch (e: any) { setErr(e.message); setStage('pick'); }
   };
-  const useSample = async (n: number) => { const def = SAMPLES()[n - 1]; const blob = await sampleBlob(def, prices); await upload(new File([blob], `sample-bill-${n}.png`, { type: 'image/png' })); };
+  const trySample = async (n: number) => { const def = SAMPLES()[n - 1]; const blob = await sampleBlob(def, prices); await upload(new File([blob], `sample-bill-${n}.png`, { type: 'image/png' })); };
   const download = async (n: number) => { const def = SAMPLES()[n - 1]; const blob = await sampleBlob(def, prices); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `sample-bill-${n}.png`; a.click(); };
   const confirm = async () => { setStage('sending'); setErr(''); try { const r = await api(`bills/${ex.id}/confirm`, { body: { fields } }); setResult(r); setStage('done'); } catch (e: any) { setErr(e.message); setStage('review'); } };
   const low: string[] = ex?.lowFields ?? [];
@@ -43,7 +43,7 @@ function Bill() {
           <label htmlFor="bill-file"><span className="inline-flex min-h-[56px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-7 text-lg font-semibold text-white shadow-soft hover:bg-brand-700"><Camera className="h-5 w-5" aria-hidden />Take or choose a bill photo</span></label>
           <p className="mt-2 text-xs text-mute">JPEG or PNG, up to 6 MB. Location data in the photo is removed on upload. Photos are deleted after 90 days.</p></Card>
         <Card className="p-5"><h2 className="font-bold">No bill handy? Use a sample bill</h2><p className="mb-3 text-sm text-mute">Sample bills are drawn with yesterday&apos;s date. Try them in order: 1, 2, 3, then 4.</p>
-          <ul className="space-y-2">{SAMPLES().map((s) => <li key={s.n} className="rounded-xl bg-surface2 p-3"><div className="font-semibold">{s.title}</div><div className="text-sm text-mute">{s.blurb}</div><div className="mt-2 flex gap-2"><Button size="sm" onClick={() => useSample(s.n)} data-testid={`sample-${s.n}`} disabled={!list}>Use this sample</Button><Button size="sm" v="ghost" onClick={() => download(s.n)} disabled={!list}><Download className="h-4 w-4" aria-hidden />Download PNG</Button></div></li>)}</ul></Card></div>}
+          <ul className="space-y-2">{SAMPLES().map((s) => <li key={s.n} className="rounded-xl bg-surface2 p-3"><div className="font-semibold">{s.title}</div><div className="text-sm text-mute">{s.blurb}</div><div className="mt-2 flex gap-2"><Button size="sm" onClick={() => trySample(s.n)} data-testid={`sample-${s.n}`} disabled={!list}>Use this sample</Button><Button size="sm" v="ghost" onClick={() => download(s.n)} disabled={!list}><Download className="h-4 w-4" aria-hidden />Download PNG</Button></div></li>)}</ul></Card></div>}
       {stage === 'reading' && <Card className="grid place-items-center gap-3 p-10" role="status"><Loader2 className="h-10 w-10 animate-spin text-link" aria-hidden /><p className="font-semibold">Reading your bill…</p></Card>}
       {(stage === 'review' || stage === 'correct' || stage === 'sending') && ex && <div className="space-y-4">
         <Card className="p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-bold">What we read</h2><Badge tone="info" icon={false}>{ex.reader.startsWith('anthropic') ? 'Read by AI' : 'Scripted demo reader'}</Badge></div>
