@@ -39,3 +39,7 @@ export function claimSentence(pump: number | string, level: Level, date?: Date |
 export function levelOfOutlet(levels: Level[]): Level {
   return levels.length ? (Math.min(...levels) as Level) : 0;
 }
+
+/** Words reserved for level 4. Kept here so the guard test can allow exactly one file. */
+export const STRONG_WORDS = ['Verified', 'certified', 'guaranteed'];
+export const STRONG_CLAIM_RE = /verified|certified|guarantee|सत्यापित|प्रमाणित/;

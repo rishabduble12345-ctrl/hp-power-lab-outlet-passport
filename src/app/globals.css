@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 250 248 245; --surface: 255 255 255; --surface2: 241 238 233; --ink: 29 27 25; --mute: 87 82 76; --line: 221 215 207;
+  --link: 10 61 145; --brandsoft: 234 240 251;
+  --ok: 11 110 55; --okbg: 226 244 233; --warn: 138 79 0; --warnbg: 255 241 214; --bad: 176 0 32; --badbg: 253 228 232;
+}
+.dark {
+  --bg: 15 17 22; --surface: 24 27 34; --surface2: 33 37 46; --ink: 240 238 234; --mute: 170 166 158; --line: 52 57 68;
+  --link: 140 178 255; --brandsoft: 22 38 72;
+  --ok: 120 220 150; --okbg: 18 52 32; --warn: 255 200 110; --warnbg: 58 42 12; --bad: 255 140 155; --badbg: 62 20 28;
+}
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+body { @apply bg-bg text-ink antialiased; font-feature-settings: 'tnum' 1; }
+:focus-visible { outline: 3px solid #E4002B; outline-offset: 2px; border-radius: 8px; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; letter-spacing: -0.01em; }
+.leaflet-container { font: inherit; border-radius: 16px; z-index: 0; }
+/* The Passport: perforated ticket edge */
+.passport { position: relative; background: rgb(var(--surface)); border: 1px solid rgb(var(--line)); border-radius: 16px; }
+.perf { position: relative; border-top: 2px dashed rgb(var(--line)); margin: 0 12px; }
+.perf::before, .perf::after { content: ''; position: absolute; top: -11px; width: 20px; height: 20px; border-radius: 50%; background: rgb(var(--bg)); border: 1px solid rgb(var(--line)); }
+.perf::before { left: -22px; } .perf::after { right: -22px; }
+.stamp-ring { filter: drop-shadow(0 0 0 rgba(0,0,0,0)); }
+@keyframes shimmer { 0% { background-position: -200px 0; } 100% { background-position: calc(200px + 100%) 0; } }
+.skeleton { background: linear-gradient(90deg, rgb(var(--surface2)) 0, rgb(var(--line)) 50%, rgb(var(--surface2)) 100%); background-size: 200px 100%; background-repeat: no-repeat; animation: shimmer 1.4s infinite; border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+@media print { .no-print { display: none !important; } }
