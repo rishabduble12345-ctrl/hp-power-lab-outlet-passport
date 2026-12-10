@@ -1,3 +1,5 @@
+import { env } from '../env';
+import { resetDemoData } from '../seed';
 import { watchtowerAnalyst, fraudTriage, recentRuns } from '../services/agents';
 import { z } from 'zod';
 import { and, eq, desc, inArray, sql, gte } from 'drizzle-orm';
@@ -158,6 +160,12 @@ route('GET admin/vouchers', { auth: A, run: async () => ({ vouchers: await db.se
 route('PUT admin/vouchers/:id', { auth: A, schema: z.object({ cost: z.number().int().min(1).max(100000), stock: z.number().int().min(0).max(100000), active: z.boolean() }), run: async ({ p, body, user }) => { await db.update(S.vouchers).set(body).where(eq(S.vouchers.id, p.id)); await audit(user!.id, 'voucher.update', 'voucher', p.id, body); return { ok: true }; } });
 route('POST admin/vouchers', { auth: A, schema: z.object({ brand: z.string().min(2).max(40), title: z.string().min(3).max(80), cost: z.number().int().min(1), stock: z.number().int().min(0) }), run: async ({ body, user }) => { const id = uid('v_'); await db.insert(S.vouchers).values({ id, ...body }); await audit(user!.id, 'voucher.create', 'voucher', id); return { ok: true }; } });
 route('POST watchtower/analyst', { auth: O, limit: ['analyst', 40, 3600], schema: z.object({ alertId: z.string().max(40).optional() }), run: async ({ user, body }) => { const r = await watchtowerAnalyst(body.alertId ?? null, user!.role, user!); if (!r) throw new ApiError(404, 'Alert not found'); return r; } });
+/** DEMO_MODE only. Wipes and reseeds the sample data, the same job that runs nightly. Everyone is signed out afterwards. */
+route('POST admin/demo/reset', { auth: A, limit: ['demoreset', 3, 3600], run: async () => {
+  if (!env.demo) throw new ApiError(403, 'Resetting is only available in demo mode.');
+  await resetDemoData();
+  return { ok: true, message: 'Demo data was reset to the original sample data. Everyone is signed out.' };
+} });
 route('GET admin/agents', { auth: A, run: async () => recentRuns() });
 route('GET admin/fraud/summary', { auth: A, run: async ({ user }) => fraudTriage(user!.role) });
 route('GET admin/fraud', { auth: A, run: async () => {
