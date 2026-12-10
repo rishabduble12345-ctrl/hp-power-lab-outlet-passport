@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { eq, desc } from 'drizzle-orm';
 import { db } from '@/db';
 import * as S from '@/db/schema';
-import { route, ApiError } from '../api';
+import { route, ApiError, flagOn } from '../api';
 import { listOutlets, outletProfile } from '../services/outlets';
 import { geocoder, storage, llm, otpProvider, priceProvider, voucherProvider, notificationProvider } from '../providers';
 import { env } from '../env';
@@ -34,7 +34,7 @@ route('GET vouchers', async () => {
 route('POST assistant', {
   schema: z.object({ messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(800) })).min(1).max(20), outlet: z.string().max(20).nullish(), city: z.string().max(40).nullish(), lat: z.number().optional(), lng: z.number().optional(), lang: z.enum(['en', 'hi']).default('en') }),
   limit: ['ask', 40, 3600],
-  run: async ({ body, user }) => ask(body.messages, { user, outlet: body.outlet?.toUpperCase() ?? null, city: body.city ?? null, lat: body.lat, lng: body.lng, lang: body.lang }),
+  run: async ({ body, user }) => { if (!(await flagOn('assistant'))) throw new ApiError(503, 'The assistant is switched off for now.'); return ask(body.messages, { user, outlet: body.outlet?.toUpperCase() ?? null, city: body.city ?? null, lat: body.lat, lng: body.lng, lang: body.lang }); },
 });
 route('GET files/:id', { auth: 'any', run: async ({ p, user }) => {
   const [f] = await db.select().from(S.files).where(eq(S.files.id, p.id)); if (!f) throw new ApiError(404, 'Not found');

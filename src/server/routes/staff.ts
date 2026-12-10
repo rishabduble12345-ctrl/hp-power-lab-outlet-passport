@@ -17,6 +17,11 @@ const O: Role[] = ['officer'], T: Role[] = ['testcentre'], A: Role[] = ['admin']
 const audit = (actor: string, action: string, entity: string, entityId: string, data: any = {}) => db.insert(S.audit).values({ id: uid('a_'), actor, action, entity, entityId, data });
 
 // ================= WATCHTOWER (internal) =================
+route('GET watchtower/requests', { auth: O, run: async () => { const rows = await db.select({ r: S.checkRequests, o: S.outlets }).from(S.checkRequests).innerJoin(S.outlets, eq(S.outlets.id, S.checkRequests.outletId)).where(eq(S.checkRequests.status, 'open')); return { requests: rows.map(({ r, o }) => ({ id: r.id, code: o.code, name: o.name, createdAt: r.createdAt })) }; } });
+route('POST watchtower/requests/:id/assign', { auth: O, schema: z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }), run: async ({ p, body, user }) => {
+  const [r] = await db.select().from(S.checkRequests).where(eq(S.checkRequests.id, p.id)); if (!r) throw new ApiError(404, 'Request not found');
+  const id = uid('vi_'); await db.insert(S.visits).values({ id, outletId: r.outletId, officerId: user!.id, scheduledFor: body.date, status: 'assigned' }); await db.update(S.checkRequests).set({ status: 'assigned' }).where(eq(S.checkRequests.id, r.id)); await audit(user!.id, 'visit.from_request', 'visit', id, { request: r.id }); return { ok: true, visitId: id };
+} });
 route('GET watchtower/queue', { auth: O, run: async ({ q }) => ({ internal: true, alerts: await queue({ region: q.get('region') || undefined, band: q.get('band') || undefined, level: q.get('level') ? Number(q.get('level')) : undefined, status: q.get('status') || 'active' }), note: 'Ranking only says where to look first. Nothing here fines, suspends or shames anyone. A named officer reviews each alert.' }) });
 route('POST watchtower/refresh', { auth: O, run: async ({ user }) => { await rankAll(); await audit(user!.id, 'ranking.refresh', 'system', 'all'); return { ok: true }; } });
 route('GET watchtower/alerts/:id', { auth: O, run: async ({ p }) => {

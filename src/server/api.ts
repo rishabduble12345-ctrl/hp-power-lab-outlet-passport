@@ -80,3 +80,11 @@ export async function dispatch(req: NextRequest, path: string[]): Promise<Respon
     return NextResponse.json({ error: 'Something went wrong on our side. Please try again.' }, { status: 500 });
   }
 }
+
+export async function flagOn(name: string): Promise<boolean> {
+  const { db } = await import('@/db');
+  const { settings } = await import('@/db/schema');
+  const { eq } = await import('drizzle-orm');
+  const [f] = await db.select().from(settings).where(eq(settings.key, 'flags'));
+  return (f?.value as any)?.[name] !== false;
+}

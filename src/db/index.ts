@@ -45,5 +45,8 @@ export function ready(): Promise<void> {
     await migrateDb();
     const { seedIfEmpty } = await import('../server/seed');
     await seedIfEmpty();
+    const { purgeOldFiles } = await import('../server/services/bills');
+    await purgeOldFiles().catch(() => {});
+    setInterval(() => purgeOldFiles().catch(() => {}), 24 * 3600_000).unref?.();
   })().catch((e) => { g.__ready = undefined; throw e; }));
 }

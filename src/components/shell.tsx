@@ -84,7 +84,7 @@ export function Footer() {
     ['Help', [['/faq', t('faq')], ['/contact', 'Contact and grievance'], ['/privacy', 'Privacy'], ['/terms', 'Terms']]],
   ];
   return (
-    <footer className="mt-12 border-t border-line bg-surface2 text-sm">
+    <footer className="mt-12 border-t border-line pb-20 bg-surface2 text-sm">
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:grid-cols-4">
         <div><BrandMark /><p className="mt-3 text-mute">Every litre, proven. A concept environment with sample outlets, sample data, and no real SMS or payments.</p></div>
         {cols.map(([h, ls]) => <div key={h}><h2 className="mb-2 font-bold">{h}</h2><ul className="space-y-1">{ls.map(([href, l]) => <li key={href}><Link className="inline-flex min-h-[32px] items-center text-mute hover:text-link hover:underline" href={href}>{l}</Link></li>)}</ul></div>)}

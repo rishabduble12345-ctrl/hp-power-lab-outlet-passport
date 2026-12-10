@@ -27,14 +27,14 @@ export function Stamp({ date, label, sub, size = 96, tone = 'blue', landing = fa
 export function Ladder({ level, date, compact = false, nozzleLevels }: { level?: number; date?: string | null; compact?: boolean; nozzleLevels?: { number: number; level: number }[] }) {
   const lang = useLocale() as 'en' | 'hi';
   return (
-    <ol className={cn('grid gap-2', compact ? 'grid-cols-5' : 'grid-cols-1 sm:grid-cols-5')} aria-label="Claims ladder">
+    <ol className={cn('grid gap-2', 'grid-cols-5')} aria-label="Claims ladder">
       {([0, 1, 2, 3, 4] as Level[]).map((l) => {
         const reached = level !== undefined && l <= level && level > 0 ? l > 0 : false;
         const current = level === l;
         return (
-          <li key={l} className={cn('relative rounded-xl border-2 p-2 text-center', current ? 'border-brand bg-brand-soft' : reached ? 'border-line bg-surface' : 'border-dashed border-line bg-transparent opacity-80')}>
-            <div className={cn('mx-auto flex items-center justify-center rounded-full border-[3px] font-extrabold num', compact ? 'h-9 w-9 text-base' : 'h-12 w-12 text-xl', current ? 'border-brand text-link' : reached ? 'border-brand/50 text-link' : 'border-line text-mute')} style={{ transform: `rotate(${(l - 2) * 4}deg)` }}>{l}</div>
-            <div className={cn('mt-1 font-semibold leading-tight', compact ? 'text-[10px]' : 'text-sm')}>{claimLabel(l, lang)}</div>
+          <li key={l} className={cn('relative min-w-0 rounded-xl border-2 p-1.5 text-center sm:p-2', current ? 'border-brand bg-brand-soft' : reached ? 'border-line bg-surface' : 'border-dashed border-line bg-transparent opacity-80')}>
+            <div className={cn('mx-auto flex items-center justify-center rounded-full border-[3px] font-extrabold num', compact ? 'h-9 w-9 text-base' : 'h-9 w-9 text-base sm:h-12 sm:w-12 sm:text-xl', current ? 'border-brand text-link' : reached ? 'border-brand/50 text-link' : 'border-line text-mute')} style={{ transform: `rotate(${(l - 2) * 4}deg)` }}>{l}</div>
+            <div className={cn('mt-1 font-semibold leading-tight', 'break-words hyphens-auto', compact ? 'text-[9px]' : 'text-[10px] sm:text-sm')}>{claimLabel(l, lang)}</div>
             {current && date && !compact && <div className="mt-0.5 text-xs text-mute">{shortDate(date)}</div>}
             {current && <span className="sr-only"> (current level)</span>}
             {nozzleLevels && !compact && <div className="mt-1 text-[11px] text-mute">{nozzleLevels.filter((n) => n.level === l).map((n) => `Pump ${n.number}`).join(', ')}</div>}

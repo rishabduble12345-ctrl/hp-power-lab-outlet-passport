@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { and, eq, gte, desc, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import * as S from '@/db/schema';
-import { route, ApiError } from '../api';
+import { route, ApiError, flagOn } from '../api';
 import { uid } from '../crypto';
 import { AMENITIES, REPORT_KINDS } from '@/lib/constants';
 import { award, passport, redeem } from '../services/rewards';
@@ -89,7 +89,7 @@ route('POST reports', {
 
 // ---- bills ----
 const qrc = async () => (await cookies()).get('qrs')?.value;
-route('POST bills/extract', { auth: 'any', limit: ['bill', 15, 3600], run: async ({ body, user }) => extract(user!.id, body.file, await qrc()) });
+route('POST bills/extract', { auth: 'any', limit: ['bill', 15, 3600], run: async ({ body, user }) => { if (!(await flagOn('billUpload'))) throw new ApiError(503, 'Bill upload is switched off for now.'); return extract(user!.id, body.file, await qrc()); } });
 route('POST bills/:id/confirm', { auth: 'any', limit: ['billc', 30, 3600], run: async ({ p, body, user }) => confirm(user!.id, p.id, body.fields ?? {}, await qrc()) });
 route('GET bills', { auth: 'any', run: async ({ user }) => {
   const rows = await db.select({ b: S.bills, o: S.outlets }).from(S.bills).leftJoin(S.outlets, eq(S.outlets.id, S.bills.outletId)).where(and(eq(S.bills.userId, user!.id), sql`${S.bills.status} <> 'draft'`)).orderBy(desc(S.bills.createdAt)).limit(30);
