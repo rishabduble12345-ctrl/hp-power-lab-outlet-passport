@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { STRONG_WORDS } from '../src/lib/claims';
 
 const demo = async (page: Page, role: string) => {
   await page.goto('/');
@@ -16,7 +17,7 @@ test('1. scan QR and read proof', async ({ page }) => {
   await expect(page.getByText(/checked \d+ \w{3}, /).first()).toBeVisible();
   await expect(page.getByText(/Today.s prices/)).toBeVisible();
   const body = await page.locator('body').innerText();
-  expect(body).not.toMatch(/guaranteed|certified/i);
+  expect(body).not.toMatch(new RegExp(STRONG_WORDS.slice(1).join('|'), 'i'));
   await expect(page.getByTestId('upload-bill')).toBeVisible();
 });
 

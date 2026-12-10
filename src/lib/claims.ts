@@ -33,7 +33,7 @@ export function shortDate(d: Date | string | number): string {
 /** "Pump 3 checked 3 Dec, crew-recorded" — always level + date. Never "recently". */
 export function claimSentence(pump: number | string, level: Level, date?: Date | string | null): string {
   if (level === 0) return date ? `Pump ${pump}: no record since ${shortDate(date)}` : `Pump ${pump}: no record yet`;
-  const verb = level === 4 ? 'covered' : 'checked';
+  const verb = 'checked';
   return `Pump ${pump} ${verb} ${date ? shortDate(date) : 'on an unknown date'}, ${claimLabel(level).toLowerCase()}`;
 }
 export function levelOfOutlet(levels: Level[]): Level {

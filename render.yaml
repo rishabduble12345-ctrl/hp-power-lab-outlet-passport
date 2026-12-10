@@ -1,0 +1,41 @@
+# Render Blueprint: one Web Service + one Render Postgres.
+databases:
+  - name: powerlab-db
+    plan: free
+    region: oregon
+    databaseName: powerlab
+    user: powerlab
+
+services:
+  - type: web
+    name: hp-power-lab
+    runtime: node
+    plan: free
+    region: oregon
+    autoDeploy: true
+    buildCommand: pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm db:migrate && pnpm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
+      - key: DEMO_MODE
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: powerlab-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      - key: SEED_STAFF_PASSWORD
+        generateValue: true
+      # Optional: set to enable the real reader/assistant (otherwise a scripted fallback is used)
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        value: claude-sonnet-5-5
+      # Optional real SMS: SMS_PROVIDER=msg91|twilio plus the provider keys (see README)
+      - key: SMS_PROVIDER
+        value: mock

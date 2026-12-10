@@ -7,9 +7,10 @@ import { MessageCircle, X, Send, Sparkles } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button, Card, Input, cn } from './ui';
 import { LevelBadge } from './passport';
+import { claimLabel } from '@/lib/claims';
 
 interface Msg { role: 'user' | 'assistant'; content: string; cards?: any[]; actions?: any[]; asOf?: string; used?: string[] }
-const SUGGEST = ['Nearest pump with a working toilet and air, independently checked, on the way to Siliguri?', 'Is this pump verified?', 'What does level 3 mean?'];
+const SUGGEST = ['Nearest pump with a working toilet and air, independently checked, on the way to Siliguri?', `Is this pump ${claimLabel(4).toLowerCase()}?`, 'What does level 3 mean?'];
 
 export function Assistant() {
   const t = useTranslations('ask'); const lang = useLocale() as 'en' | 'hi'; const path = usePathname();
